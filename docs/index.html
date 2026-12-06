@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SweepSpace — Reclaim Your Space</title>
+  <meta name="description" content="SweepSpace is an intelligent macOS storage analysis and cleanup app that helps you find clutter, understand disk usage, and reclaim space safely.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b0f0d;
+      --bg-soft: #121816;
+      --surface: #151d1a;
+      --surface-2: #1a2420;
+      --line: #26322d;
+      --text: #ecf3ef;
+      --muted: #9aa8a2;
+      --accent: #7ee2a8;
+      --accent-2: #b9f0cf;
+      --glow: rgba(126, 226, 168, 0.18);
+      --danger: #ffb4a8;
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(900px 500px at 15% -10%, rgba(126, 226, 168, 0.16), transparent 60%),
+        radial-gradient(700px 420px at 85% 10%, rgba(126, 226, 168, 0.08), transparent 60%),
+        linear-gradient(180deg, #0a0e0c 0%, var(--bg) 100%);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+
+    /* Nav */
+    .nav {
+      position: sticky; top: 0; z-index: 10;
+      backdrop-filter: blur(14px);
+      background: rgba(11, 15, 13, 0.72);
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+    .nav-inner {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 18px 0; gap: 16px;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 12px;
+      font-family: "Space Grotesk", system-ui, sans-serif;
+      font-weight: 700; font-size: 1.25rem; letter-spacing: -0.01em;
+    }
+    .logo {
+      width: 38px; height: 38px; border-radius: 12px;
+      background: linear-gradient(135deg, #7ee2a8 0%, #4fbf82 100%);
+      display: grid; place-items: center; color: #0b1a12;
+      font-size: 20px; box-shadow: 0 8px 24px rgba(126,226,168,0.25);
+      flex-shrink: 0;
+    }
+    .nav-links { display: flex; align-items: center; gap: 28px; color: var(--muted); font-size: 0.95rem; }
+    .nav-links a:hover { color: var(--text); }
+    .btn {
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 12px 20px; border-radius: 12px; font-weight: 600;
+      font-size: 0.95rem; border: 1px solid transparent;
+      transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
+      cursor: pointer;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary {
+      background: var(--accent); color: #0c1a12;
+      box-shadow: 0 8px 28px rgba(126,226,168,0.22);
+    }
+    .btn-primary:hover { background: var(--accent-2); }
+    .btn-ghost {
+      background: transparent; color: var(--text);
+      border-color: #33423b;
+    }
+    .btn-ghost:hover { background: rgba(255,255,255,0.04); border-color: #4a5e55; }
+
+    /* Hero */
+    .hero { padding: 88px 0 56px; }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 10px;
+      font-size: 0.85rem; font-weight: 600; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--accent);
+      margin-bottom: 22px;
+    }
+    .eyebrow::before {
+      content: ""; width: 28px; height: 2px; background: var(--accent); border-radius: 2px;
+    }
+    h1, h2, h3 { font-family: "Space Grotesk", system-ui, sans-serif; margin: 0; line-height: 1.1; letter-spacing: -0.02em; }
+    .hero h1 {
+      font-size: clamp(2.6rem, 6vw, 4.4rem);
+      max-width: 820px;
+      margin-bottom: 24px;
+    }
+    .hero h1 .accent { color: var(--accent); }
+    .hero p.lead {
+      font-size: 1.2rem; color: var(--muted); max-width: 660px;
+      margin: 0 0 36px;
+    }
+    .hero-actions { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+    .meta {
+      margin-top: 28px; display: flex; gap: 22px; flex-wrap: wrap;
+      color: #7f8d87; font-size: 0.9rem;
+    }
+    .meta span { display: inline-flex; align-items: center; gap: 8px; }
+    .dot { width: 5px; height: 5px; background: #4a5a54; border-radius: 50%; }
+
+    /* Preview card */
+    .preview {
+      margin-top: 56px;
+      background: linear-gradient(180deg, #18221e 0%, #121816 100%);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 28px;
+      box-shadow: 0 30px 80px rgba(0,0,0,0.35), 0 0 0 1px rgba(126,226,168,0.04);
+    }
+    .preview-top {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 24px; gap: 16px; flex-wrap: wrap;
+    }
+    .window-dots { display: flex; gap: 8px; }
+    .window-dots span { width: 12px; height: 12px; border-radius: 50%; background: #2a3631; }
+    .window-dots span:nth-child(1) { background: #ff7a6a; }
+    .window-dots span:nth-child(2) { background: #f5c46b; }
+    .window-dots span:nth-child(3) { background: #7ee2a8; }
+    .preview-title { color: var(--muted); font-size: 0.9rem; font-weight: 500; }
+    .stats {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+    }
+    .stat {
+      background: var(--surface);
+      border: 1px solid #22302a;
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .stat-label { font-size: 0.82rem; color: var(--muted); margin-bottom: 8px; display: block; }
+    .stat-value {
+      font-family: "Space Grotesk", system-ui, sans-serif;
+      font-size: 1.7rem; font-weight: 700; color: var(--text);
+    }
+    .stat-value.green { color: var(--accent); }
+    .stat-note { font-size: 0.8rem; color: #7f8d87; margin-top: 6px; }
+
+    /* Sections */
+    section { padding: 72px 0; }
+    .section-head { margin-bottom: 40px; max-width: 640px; }
+    .section-head h2 { font-size: clamp(1.9rem, 4vw, 2.8rem); margin-bottom: 14px; }
+    .section-head p { color: var(--muted); font-size: 1.05rem; margin: 0; }
+
+    /* Feature grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 26px;
+      transition: transform 0.18s ease, border-color 0.2s ease;
+    }
+    .card:hover { transform: translateY(-2px); border-color: #3a4d45; }
+    .icon {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: rgba(126, 226, 168, 0.1);
+      color: var(--accent);
+      display: grid; place-items: center;
+      margin-bottom: 18px;
+      font-size: 20px;
+    }
+    .card h3 { font-size: 1.15rem; margin-bottom: 10px; font-family: "DM Sans", sans-serif; font-weight: 700; letter-spacing: -0.01em; }
+    .card p { margin: 0; color: var(--muted); font-size: 0.95rem; line-height: 1.7; }
+
+    /* Principles */
+    .principles {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px;
+    }
+    .principle {
+      padding: 28px;
+      border-radius: var(--radius);
+      background: linear-gradient(180deg, #161f1b 0%, #131a17 100%);
+      border: 1px solid var(--line);
+    }
+    .principle-num {
+      font-family: "Space Grotesk", system-ui, sans-serif;
+      font-size: 0.85rem; font-weight: 700; color: var(--accent);
+      margin-bottom: 14px; display: block;
+    }
+    .principle h3 { font-size: 1.25rem; margin-bottom: 10px; }
+    .principle p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+
+    /* How it works */
+    .steps {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px;
+    }
+    .step { padding: 22px 10px 0 0; border-top: 1px solid #2a3832; }
+    .step-num {
+      font-family: "Space Grotesk", system-ui, sans-serif;
+      color: var(--accent); font-weight: 700; font-size: 0.9rem; margin-bottom: 12px; display: block;
+    }
+    .step h3 { font-size: 1.05rem; margin-bottom: 8px; font-family: "DM Sans", sans-serif; font-weight: 700; }
+    .step p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+
+    /* Privacy banner */
+    .banner {
+      background: linear-gradient(135deg, #16231d 0%, #121a17 60%, #141c18 100%);
+      border: 1px solid #2a3b34;
+      border-radius: 22px;
+      padding: 40px 36px;
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 28px; flex-wrap: wrap;
+    }
+    .banner h2 { font-size: 1.8rem; margin-bottom: 10px; }
+    .banner p { margin: 0; color: var(--muted); max-width: 640px; font-size: 1.02rem; }
+    .banner .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 16px; border-radius: 999px;
+      background: rgba(126,226,168,0.1); color: var(--accent);
+      font-weight: 600; font-size: 0.88rem; white-space: nowrap;
+      border: 1px solid rgba(126,226,168,0.18);
+    }
+
+    /* CTA */
+    .cta {
+      text-align: center; padding: 80px 0 40px;
+    }
+    .cta h2 { font-size: clamp(2rem, 4.5vw, 3.2rem); margin-bottom: 16px; }
+    .cta p { color: var(--muted); font-size: 1.1rem; margin: 0 auto 30px; max-width: 560px; }
+    .cta-actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+
+    /* Footer */
+    footer {
+      padding: 36px 0 48px; color: #7b8983; font-size: 0.9rem;
+      border-top: 1px solid #1c2622; margin-top: 40px;
+    }
+    .footer-inner {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 16px; flex-wrap: wrap;
+    }
+    .footer-inner a { color: var(--muted); }
+    .footer-inner a:hover { color: var(--text); }
+    .footer-links { display: flex; gap: 22px; }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .grid { grid-template-columns: repeat(2, 1fr); }
+      .steps { grid-template-columns: repeat(2, 1fr); gap: 28px; }
+    }
+    @media (max-width: 680px) {
+      .wrap { padding: 0 20px; }
+      .nav-links a.hide-mobile { display: none; }
+      .hero { padding: 56px 0 36px; }
+      .stats { grid-template-columns: 1fr 1fr; gap: 12px; }
+      .stat { padding: 16px; }
+      .stat-value { font-size: 1.4rem; }
+      .grid, .principles, .steps { grid-template-columns: 1fr; }
+      .banner { padding: 28px 22px; }
+      .preview { padding: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="#">
+        <span class="logo" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>
+          </svg>
+        </span>
+        <span>SweepSpace</span>
+      </a>
+      <div class="nav-links">
+        <a class="hide-mobile" href="#features">Features</a>
+        <a class="hide-mobile" href="#how">How it works</a>
+        <a class="btn btn-primary" href="https://github.com/Science-wizard/SweepSpace" target="_blank" rel="noopener">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.477 2 12c0 4.42 2.865 8.17 6.839 9.49.5.092.682-.217.682-.482 0-.237-.008-.866-.013-1.7-2.782.604-3.369-1.34-3.369-1.34-.454-1.156-1.11-1.464-1.11-1.464-.908-.62.069-.608.069-.608 1.003.07 1.531 1.03 1.531 1.03.892 1.529 2.341 1.087 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.269 2.75 1.025A9.578 9.578 0 0 1 12 6.836a9.59 9.59 0 0 1 2.504.337c1.909-1.294 2.747-1.025 2.747-1.025.546 1.377.203 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.935.359.309.678.919.678 1.852 0 1.336-.012 2.415-.012 2.743 0 .267.18.578.688.48C19.138 20.167 22 16.418 22 12c0-5.523-4.477-10-10-10z"/></svg>
+          View on GitHub
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <p class="eyebrow">macOS storage, made clear</p>
+        <h1>Reclaim your space.<br><span class="accent">Restore your efficiency.</span></h1>
+        <p class="lead">SweepSpace is an intelligent macOS storage analysis and cleanup app. It finds what's eating your disk, explains what's safe to remove, and helps you clean up with confidence.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="https://github.com/Science-wizard/SweepSpace" target="_blank" rel="noopener">Get the source</a>
+          <a class="btn btn-ghost" href="#features">See what's inside</a>
+        </div>
+        <div class="meta">
+          <span><span class="dot"></span>Built for macOS</span>
+          <span><span class="dot"></span>Local-first analysis</span>
+          <span><span class="dot"></span>Open source</span>
+        </div>
+
+        <div class="preview" aria-label="App preview illustration">
+          <div class="preview-top">
+            <div class="window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+            <span class="preview-title">Storage overview</span>
+            <span style="width:54px"></span>
+          </div>
+          <div class="stats">
+            <div class="stat">
+              <span class="stat-label">Disk used</span>
+              <div class="stat-value">284 GB</div>
+              <div class="stat-note">of 512 GB</div>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Reclaimable</span>
+              <div class="stat-value green">38.4 GB</div>
+              <div class="stat-note">safe to review</div>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Large files</span>
+              <div class="stat-value">126</div>
+              <div class="stat-note">over 500 MB</div>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Duplicates</span>
+              <div class="stat-value">2,140</div>
+              <div class="stat-note">redundant copies</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">What's inside</p>
+          <h2>Everything you need to understand your storage.</h2>
+          <p>SweepSpace scans your Mac, breaks down what's taking up space, and surfaces the clutter you can actually do something about.</p>
+        </div>
+        <div class="grid">
+          <div class="card">
+            <div class="icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+            </div>
+            <h3>Storage analysis</h3>
+            <p>See disk usage across directories at a glance. Understand what's used, what's free, and where the space really goes.</p>
+          </div>
+          <div class="card">
+            <div class="icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>
+            </div>
+            <h3>Large file discovery</h3>
+            <p>Pinpoint the biggest space hogs fast. Sort by size, drill into heavy folders, and spot what you forgot about.</p>
+          </div>
+          <div class="card">
+            <div class="icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+            </div>
+            <h3>Junk detection</h3>
+            <p>Find caches, temp files, old logs, and leftover installers that quietly pile up over time.</p>
+          </div>
+          <div class="card">
+            <div class="icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </div>
+            <h3>Duplicate finder</h3>
+            <p>Detect redundant copies by comparing file contents with SHA-256 hashing, not just names.</p>
+          </div>
+          <div class="card">
+            <div class="icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="m6.3 6.3 2.8 2.8"/><path d="M2 12h4"/><path d="m6.3 17.7 2.8-2.8"/><path d="M12 22v-4"/><path d="m17.7 17.7-2.8-2.8"/><path d="M22 12h-4"/><path d="m17.7 6.3-2.8 2.8"/></svg>
+            </div>
+            <h3>Smart recommendations</h3>
+            <p>Get clear, reasoned cleanup suggestions with an estimate of how much space you'll get back.</p>
+          </div>
+          <div class="card">
+            <div class="icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            </div>
+            <h3>Safe by default</h3>
+            <p>Nothing is removed without your confirmation. Sensitive locations and critical system files stay protected.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Built on three principles</p>
+          <h2>Powerful cleanup, without the guesswork.</h2>
+        </div>
+        <div class="principles">
+          <div class="principle">
+            <span class="principle-num">01</span>
+            <h3>Intelligence</h3>
+            <p>Understand what's consuming storage before recommending a single deletion.</p>
+          </div>
+          <div class="principle">
+            <span class="principle-num">02</span>
+            <h3>Safety</h3>
+            <p>Protect personal data and critical system files with careful, transparent checks.</p>
+          </div>
+          <div class="principle">
+            <span class="principle-num">03</span>
+            <h3>Simplicity</h3>
+            <p>A clean, native-feeling interface that makes storage management straightforward.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="how">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">How it works</p>
+          <h2>From cluttered to clear in four steps.</h2>
+        </div>
+        <div class="steps">
+          <div class="step">
+            <span class="step-num">01</span>
+            <h3>Scan</h3>
+            <p>SweepSpace reads your filesystem locally and measures what's taking up space.</p>
+          </div>
+          <div class="step">
+            <span class="step-num">02</span>
+            <h3>Analyze</h3>
+            <p>It categorizes large files, junk, and duplicates so you can see the full picture.</p>
+          </div>
+          <div class="step">
+            <span class="step-num">03</span>
+            <h3>Review</h3>
+            <p>You get clear recommendations with reasons and an estimate of recoverable space.</p>
+          </div>
+          <div class="step">
+            <span class="step-num">04</span>
+            <h3>Clean</h3>
+            <p>Confirm what to remove. SweepSpace cleans up only what you approve.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="banner">
+          <div>
+            <p class="eyebrow">Privacy first</p>
+            <h2>Your files stay on your Mac.</h2>
+            <p>SweepSpace is built with a local-first philosophy. Files are analyzed on your machine, nothing is uploaded to external servers, and every cleanup action needs your explicit confirmation.</p>
+          </div>
+          <div class="pill">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            100% local
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta">
+      <div class="wrap">
+        <p class="eyebrow" style="justify-content:center;">Open source</p>
+        <h2>Take back your disk space.</h2>
+        <p>SweepSpace is being built in the open. Explore the code, follow along, or contribute an idea.</p>
+        <div class="cta-actions">
+          <a class="btn btn-primary" href="https://github.com/Science-wizard/SweepSpace" target="_blank" rel="noopener">View the repository</a>
+          <a class="btn btn-ghost" href="https://github.com/Science-wizard/SweepSpace/issues" target="_blank" rel="noopener">Open an issue</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap footer-inner">
+      <div>Built with curiosity, engineered with care. <span style="color:#5f6e68;">&copy; 2026 SweepSpace</span></div>
+      <div class="footer-links">
+        <a href="https://github.com/Science-wizard/SweepSpace" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/Science-wizard/SweepSpace#readme" target="_blank" rel="noopener">README</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
